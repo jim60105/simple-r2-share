@@ -103,11 +103,16 @@ Changes stay in the browser until you press **SAVE**: the buttons show the saved
 
 Every admin API call checks the Access token on the server, so the admin page only works behind a Cloudflare Access application:
 
-1. In [Cloudflare One](https://one.dash.cloudflare.com/), go to **Access** > **Applications** > **Add an application** > **Self-hosted**.
-2. Add these public hostnames and paths for **every hostname that serves the site**: the custom domain, `<project>.pages.dev`, and `*.<project>.pages.dev` for preview deployments. For each hostname, add the paths `admin`, `admin/*` and `api/admin/*`.
-3. Add an **Allow** policy that matches only the people who may edit the rules, for example their emails.
-4. Save, then copy the application's **Application Audience (AUD) Tag** from its overview.
-5. Set `ACCESS_TEAM_DOMAIN` (your Zero Trust team domain, `<team-name>.cloudflareaccess.com`, with or without `https://`) and `ACCESS_AUD` in the Pages project's Production and Preview variables, then redeploy.
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), go to **Zero Trust** > **Access controls** > **Applications**, select **Create new application**, then **Self-hosted and private** ([docs](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)).
+2. Select **Add public hostname** and add these public hostnames and paths for **every hostname that serves the site**: the custom domain, `<project>.pages.dev`, and `*.<project>.pages.dev` for preview deployments. For each hostname, add the paths `admin`, `admin/*` and `api/admin/*`.
+
+   ![Public hostnames of the Access application: the custom domain, the pages.dev domain and its wildcard subdomain, each with three admin paths](docs/access-public-hostnames.webp)
+
+3. Under **Access policies**, select an existing policy or create a new one. Access applications deny everyone by default, so use an **Allow** policy that matches only the people who may edit the rules, for example their emails.
+4. Choose the identity providers to enable. If only one is enabled, you can turn on **Apply instant authentication** to skip the Access login page and go straight to that provider.
+5. Adjust **Session Duration** if needed, then select **Create**.
+6. Back in **Applications**, select **Edit** for the application, then copy the **Application Audience (AUD) Tag** from **Additional settings** ([docs](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/#get-your-aud-tag)).
+7. Set `ACCESS_TEAM_DOMAIN` (your Zero Trust team domain, `<team-name>.cloudflareaccess.com`, with or without `https://`) and `ACCESS_AUD` in the Pages project's Production and Preview variables, then redeploy.
 
 **Sign out** goes to `/cdn-cgi/access/logout`. The Access identity only decides whether a request may use the site's own R2 binding. It doesn't grant any R2 permission, and the API can only write the rules file.
 
@@ -175,10 +180,10 @@ The build (`npm run build`) runs two scripts. `scripts/build-fonts.mjs` download
 
 ### Option A: Git integration
 
-1. Push this repository (or a fork) to GitHub or GitLab.
-2. In the dashboard, go to **Workers & Pages** > **Create application** > **Pages** > **Connect to Git**, then pick the repository.
-3. Build settings: framework preset *None*, **build command** `npm run build`, **build output directory** `public`.
-4. Add the build environment variable `NODE_VERSION` = `22` (any version ≥ 22.12.0). The current build image already defaults to Node 22, but it does not read `engines` from `package.json`, so pinning the version keeps the build reproducible.
+1. Fork this repository to your GitHub account.
+2. In the dashboard, go to **Workers & Pages** > **Create application** > **From Git repository** > **Continue with GitHub**.
+3. This project uses the Pages workflow: select the small **Continue to Pages** link at the top, then **Import an existing Git repository** and pick your fork.
+4. Build settings: framework preset *None*, **build command** `npm run build`, **build output directory** `public`.
 5. Save and deploy. This first deployment has no bucket yet, so its share pages show the generic error page.
 6. Fill in the [dashboard settings](#dashboard-settings), then go to **Deployments** and retry the latest deployment (or push a commit) so they take effect.
 

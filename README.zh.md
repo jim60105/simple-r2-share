@@ -78,7 +78,7 @@ GET /s/hxR19djQFNp3SS7mNmos88qd/
 
 正式環境與 Preview 環境擁有各自獨立的設定。若有使用 Preview 部署，兩者皆須填寫設定，否則 Preview 環境會顯示一般錯誤頁面。綁定與變數的異動於下一次部署生效，修改後請重新觸發部署。
 
-版本庫中的 `wrangler.toml` 刻意未設定 `pages_build_output_dir` 欄位，Pages 會略過該設定檔，控制台設定因而維持可編輯狀態（參考[官方文件](https://developers.cloudflare.com/pages/functions/wrangler-configuration/#projects-with-existing-wrangler-file)）。請勿自行補上該欄位。一旦加入該欄位，設定檔便會成為專案設定來源，本機佔位數值也會被推送到線上（參考[官方文件](https://developers.cloudflare.com/pages/functions/wrangler-configuration/#source-of-truth)）。
+Git 儲存庫（repository）中的 `wrangler.toml` 刻意未設定 `pages_build_output_dir` 欄位，Pages 會略過該設定檔，控制台設定因而維持可編輯狀態（參考[官方文件](https://developers.cloudflare.com/pages/functions/wrangler-configuration/#projects-with-existing-wrangler-file)）。請勿自行補上該欄位。一旦加入該欄位，設定檔便會成為專案設定來源，本機佔位數值也會被推送到線上（參考[官方文件](https://developers.cloudflare.com/pages/functions/wrangler-configuration/#source-of-truth)）。
 
 ### 本機設定
 
@@ -103,11 +103,16 @@ GET /s/hxR19djQFNp3SS7mNmos88qd/
 
 每次呼叫管理 API 時，伺服器都會驗證 Access token，因此管理頁必須放在 Cloudflare Access 應用程式後面才能使用：
 
-1. 在 [Cloudflare One](https://one.dash.cloudflare.com/) 前往 **Access** > **Applications** > **Add an application** > **Self-hosted**。
-2. 為**每個提供本站的主機名稱**加入公開主機名稱與路徑：自訂網域、`<project>.pages.dev`，以及預覽部署使用的 `*.<project>.pages.dev`。每個主機名稱都要加入 `admin`、`admin/*` 與 `api/admin/*` 三個路徑。
-3. 加入一條 **Allow** 政策，只讓可以編輯規則的人通過，例如列出他們的電子郵件地址。
-4. 儲存後，從應用程式總覽頁複製 **Application Audience (AUD) Tag**。
-5. 在 Pages 專案的正式環境與 Preview 環境變數中設定 `ACCESS_TEAM_DOMAIN`（Zero Trust 的 team domain，`<team-name>.cloudflareaccess.com`，可選擇加上 `https://`）與 `ACCESS_AUD`，然後重新部署。
+1. 在 [Cloudflare 控制台](https://dash.cloudflare.com/) 前往 **Zero Trust** > **Access controls** > **Applications**，選擇 **Create new application**，再選 **Self-hosted and private**（參考[官方文件](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)）。
+2. 選擇 **Add public hostname**，為**每個提供本站的主機名稱**加入公開主機名稱與路徑：自訂網域、`<project>.pages.dev`，以及預覽部署使用的 `*.<project>.pages.dev`。每個主機名稱都要加入 `admin`、`admin/*` 與 `api/admin/*` 三個路徑。
+
+   ![Access 應用程式的公開主機名稱設定：自訂網域、pages.dev 網域與其萬用字元子網域各有三條管理頁路徑](docs/access-public-hostnames.webp)
+
+3. 在 **Access policies** 選擇既有的政策，或建立一條新政策。Access 應用程式預設拒絕所有人，因此需要一條 **Allow** 政策，只讓可以編輯規則的人通過，例如列出他們的電子郵件地址。
+4. 選擇要啟用的身分識別提供者（identity provider）。若只啟用一個，可以開啟 **Apply instant authentication**，略過 Access 登入頁，直接導向該提供者。
+5. 視需要調整 **Session Duration**，然後選擇 **Create**。
+6. 回到 **Applications** 清單，選擇該應用程式的 **Edit**，再從 **Additional settings** 複製 **Application Audience (AUD) Tag**（參考[官方文件](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/#get-your-aud-tag)）。
+7. 在 Pages 專案的正式環境與 Preview 環境變數中設定 `ACCESS_TEAM_DOMAIN`（Zero Trust 的 team domain，`<team-name>.cloudflareaccess.com`，可選擇加上 `https://`）與 `ACCESS_AUD`，然後重新部署。
 
 **Sign out** 連到 `/cdn-cgi/access/logout`。Access 身分只用來判斷請求能否使用本站自己的 R2 綁定，不會轉換成任何 R2 權限，API 也只能寫入規則檔案。
 
@@ -169,16 +174,16 @@ npx wrangler r2 object put <bucket-name>/.r2-share-rules --file ./r2-share-rules
 
 ## 部署流程
 
-部署時不需要修改本版本庫中的任何檔案。專案名稱、儲存貯體與各項變數全部在 Cloudflare 控制台設定。
+部署時不需要修改本 Git 儲存庫中的任何檔案。專案名稱、儲存貯體與各項變數全部在 Cloudflare 控制台設定。
 
 建置指令（`npm run build`）會執行兩支腳本。`scripts/build-fonts.mjs` 會從 GitHub 下載固定版本的 Jim Mono TC Web 字型釋出檔，驗證 SHA-256 雜湊值（若不符則中斷建置），並將檔案與來自 `@fontsource/chakra-petch` 的 Chakra Petch 一併寫入 `public/fonts/`。`scripts/build-admin.mjs` 以 esbuild 將管理頁程式打包成 `public/admin/app.js`，並把打包進去的套件授權文字彙整成 `public/admin/THIRD_PARTY_LICENSES.txt`。這些產生的檔案皆已被 git 忽略。位於 `functions/` 的 Pages Functions 會由 Pages 平台自動打包。
 
 ### 選項 A：整合 Git 自動部署
 
-1. 將本版本庫（或分支版本庫）推送至 GitHub 或 GitLab。
-2. 開啟控制台，前往 **Workers & Pages** > **Create application** > **Pages** > **Connect to Git**，選取該版本庫。
-3. 建置組態：Framework preset 選取 *None*，**Build command** 設定為 `npm run build`，**Build output directory** 設定為 `public`。
-4. 新增建置環境變數 `NODE_VERSION` = `22`（22.12.0 以上任意版本皆可）。現行建置映像檔預設採用 Node 22，但不會主動讀取 `package.json` 中的 `engines` 欄位，明確指定版本可讓建置結果保持一致。
+1. 將本 Git 儲存庫 fork 到自己的 GitHub 帳號。
+2. 開啟控制台，前往 **Workers & Pages** > **Create application** > **From Git repository** > **Continue with GitHub**。
+3. 本專案使用 Pages 工作流程：點選上方的小字 **Continue to Pages**，再選擇 **Import an existing Git repository**，選取 fork 後的 Git 儲存庫。
+4. 建置組態：Framework preset 選取 *None*，**Build command** 設定為 `npm run build`，**Build output directory** 設定為 `public`。
 5. 儲存並部署。初次部署時尚未綁定儲存貯體，因此分享頁面會顯示一般錯誤頁面。
 6. 完成[控制台設定](#控制台設定)，隨後前往 **Deployments** 重新執行最新一次部署（或推送新的 commit），讓設定生效。
 
